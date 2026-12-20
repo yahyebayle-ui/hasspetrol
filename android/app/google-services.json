@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "617156596621",
+    "project_id": "testexam-44060",
+    "storage_bucket": "testexam-44060.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:617156596621:android:d0a6df57b5b7aded9b23c4",
+        "android_client_info": {
+          "package_name": "com.hasspetrol.pms"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCu6Ujnt3oEJJ447m25FTYpiCHx93s4Tpo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
