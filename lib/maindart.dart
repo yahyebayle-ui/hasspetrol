@@ -128,8 +128,6 @@ class _SignInPageState extends State<SignInPage> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  final _confirmation = TextEditingController();
-  bool _creatingAccount = false;
   bool _busy = false;
   bool _obscurePassword = true;
   String? _error;
@@ -138,7 +136,6 @@ class _SignInPageState extends State<SignInPage> {
   void dispose() {
     _email.dispose();
     _password.dispose();
-    _confirmation.dispose();
     super.dispose();
   }
 
@@ -148,20 +145,32 @@ class _SignInPageState extends State<SignInPage> {
       _busy = true;
       _error = null;
     });
+    final email = _email.text.trim();
+    final password = _password.text;
     try {
-      if (_creatingAccount) {
-        await widget.auth.createUserWithEmailAndPassword(
-          email: _email.text.trim(),
-          password: _password.text,
-        );
-      } else {
-        await widget.auth.signInWithEmailAndPassword(
-          email: _email.text.trim(),
-          password: _password.text,
-        );
-      }
+      await widget.auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
     } on FirebaseAuthException catch (error) {
-      if (mounted) setState(() => _error = _authErrorText(error.code));
+      if (error.code == 'user-not-found' ||
+          error.code == 'invalid-credential' ||
+          error.code == 'wrong-password') {
+        try {
+          await widget.auth.createUserWithEmailAndPassword(
+            email: email,
+            password: password,
+          );
+        } on FirebaseAuthException catch (createError) {
+          if (mounted) {
+            setState(() => _error = createError.code == 'email-already-in-use'
+                ? 'Furaha sirta ahi waa khalad.'
+                : _authErrorText(createError.code));
+          }
+        }
+      } else if (mounted) {
+        setState(() => _error = _authErrorText(error.code));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -195,7 +204,6 @@ class _SignInPageState extends State<SignInPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isCreate = _creatingAccount;
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
@@ -244,9 +252,7 @@ class _SignInPageState extends State<SignInPage> {
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        isCreate
-                            ? 'Sameyso akoon si aad xogta ganacsiga u kaydsato.'
-                            : 'Gal akoonkaaga si aad u maamusho xarunta.',
+                        'Gal ama sameyso akoon si aad xarunta u maamusho.',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 13,
@@ -274,9 +280,7 @@ class _SignInPageState extends State<SignInPage> {
                       TextFormField(
                         controller: _password,
                         obscureText: _obscurePassword,
-                        autofillHints: isCreate
-                            ? const [AutofillHints.newPassword]
-                            : const [AutofillHints.password],
+                        autofillHints: const [AutofillHints.password],
                         decoration: InputDecoration(
                           labelText: 'Furaha sirta ah',
                           prefixIcon: const Icon(Icons.lock_outline),
@@ -291,27 +295,7 @@ class _SignInPageState extends State<SignInPage> {
                             ),
                           ),
                         ),
-                        validator: (value) {
-                          if ((value ?? '').length < 6) {
-                            return 'Furaha sirta ahi ha ka koobnaado ugu yaraan 6 xaraf.';
-                          }
-                          return null;
-                        },
                       ),
-                      if (isCreate) ...[
-                        const SizedBox(height: 13),
-                        TextFormField(
-                          controller: _confirmation,
-                          obscureText: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Ku celi furaha sirta ah',
-                            prefixIcon: Icon(Icons.lock_reset_outlined),
-                          ),
-                          validator: (value) => value != _password.text
-                              ? 'Labada furaha sirta ahi isma waafaqaan.'
-                              : null,
-                        ),
-                      ],
                       if (_error != null) ...[
                         const SizedBox(height: 14),
                         Text(
@@ -338,27 +322,13 @@ class _SignInPageState extends State<SignInPage> {
                                   color: Colors.white,
                                 ),
                               )
-                            : Text(isCreate ? 'Samee akoon' : 'Gal'),
+                            : const Text('Gal'),
                       ),
-                      if (!isCreate)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: _busy ? null : _resetPassword,
-                            child: const Text('Furaha sirta ah ma illowday?'),
-                          ),
-                        ),
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => setState(() {
-                                _creatingAccount = !_creatingAccount;
-                                _error = null;
-                              }),
-                        child: Text(
-                          isCreate
-                              ? 'Akoon ma leedahay? Gal'
-                              : 'Akoon ma lihid? Samee mid cusub',
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: _busy ? null : _resetPassword,
+                          child: const Text('Furaha sirta ah ma illowday?'),
                         ),
                       ),
                     ],
@@ -820,11 +790,10 @@ class _HassHomePageState extends State<HassHomePage> {
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'Ka bax akoonka',
+              TextButton.icon(
                 onPressed: _signOut,
-                visualDensity: wide ? null : VisualDensity.compact,
-                icon: const Icon(Icons.logout_rounded),
+                icon: const Icon(Icons.logout_rounded, size: 18),
+                label: const Text('Ka bax'),
               ),
             ],
           ),
